@@ -1,0 +1,44 @@
+name: socialflow-worker
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # fixed; asli posting time env (POST_TIMES) se control hota hai
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Slot ignore karke abhi post karo"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Sirf preview, upload nahi"
+        type: boolean
+        default: false
+concurrency:
+  group: socialflow
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Run worker
+        run: python -m worker.main
+        env:
+          PYTHONUNBUFFERED: "1"
+          # Saare Variables + Secrets automatically padhe jaate hain.
+          # Naya variable add karna ho to sirf GitHub UI mein add karo, yaha kuch mat badlo.
+          VARS_JSON: ${{ toJSON(vars) }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          FORCE_NOW: ${{ inputs.force == true && 'true' || '' }}
+          DRY_RUN: ${{ inputs.dry_run == true && 'true' || '' }}
+      - name: Keep schedule alive (best effort)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/worker.yml/enable" || true

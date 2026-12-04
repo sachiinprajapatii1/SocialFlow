@@ -1,0 +1,5 @@
+requests
+boto3
+google-api-python-client
+google-auth
+tzdata
